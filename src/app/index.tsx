@@ -9,6 +9,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { router } from "expo-router";
+
 const colors = {
   forest: "#0B3D2B",
   green: "#0F6B45",
@@ -159,14 +161,9 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const pakistanTime = usePakistanTime();
 
-  const placeOrder = () => {
-    // TODO: router.push('/orders/new')
-  };
+  const placeOrder = () => router.navigate("/orders/new");
   const trackOrder = () => {
     // TODO: router.push('/orders')
-  };
-  const openService = (_title: string) => {
-    // TODO: router.push({ pathname: '/orders/new', params: { category: _title } })
   };
 
   return (

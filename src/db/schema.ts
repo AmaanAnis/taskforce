@@ -1,10 +1,23 @@
-import { pgTable, serial, text, boolean, timestamp } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
-export const todos = pgTable('todos', {
-  id: serial('id').primaryKey(),
-  title: text('title').notNull(),
-  done: boolean('done').notNull().default(false),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
+export const orders = pgTable("orders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  city: text("city").notNull(),
+  contactPhone: text("contact_phone").notNull(),
+  status: text("status", {
+    enum: ["received", "assigned", "in_progress", "completed", "cancelled"],
+  })
+    .notNull()
+    .default("received"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
-
-export type Todo = typeof todos.$inferSelect;
