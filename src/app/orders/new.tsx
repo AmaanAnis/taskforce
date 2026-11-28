@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { router } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
+import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -6,33 +8,44 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  type TextInputProps,
   View,
 } from "react-native";
-import { router } from "expo-router";
-import { useHeaderHeight } from "expo-router/react-navigation";
-import { colors } from "@/lib/theme";
 
-type FormState = {
+const colors = {
+  ink: "#14221C",
+  muted: "#5E6E66",
+  line: "#D8E0DA",
+  paper: "#F2F5F1",
+  white: "#FFFFFF",
+  green: "#0F6B45",
+  error: "#B3261E",
+};
+
+type Form = {
   title: string;
   description: string;
   city: string;
   contactPhone: string;
 };
-type FieldErrors = Partial<Record<keyof FormState, string>>;
 
 function Field({
   label,
   error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: ReactNode;
-}) {
+  ...input
+}: TextInputProps & { label: string; error?: string }) {
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
-      {children}
+      <TextInput
+        placeholderTextColor={colors.muted}
+        {...input}
+        style={[
+          styles.input,
+          input.multiline && styles.multiline,
+          error && styles.inputError,
+        ]}
+      />
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
   );
@@ -40,58 +53,48 @@ function Field({
 
 export default function NewOrder() {
   const headerHeight = useHeaderHeight();
-
-  const [form, setForm] = useState<FormState>({
+  const [form, setForm] = useState<Form>({
     title: "",
     description: "",
     city: "",
     contactPhone: "",
   });
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const setField = (key: keyof FormState, value: string) => {
+  const set = (key: keyof Form, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
   };
 
   const submit = async () => {
     if (submitting) return;
-
     setErrors({});
     setFormError(null);
     setSubmitting(true);
 
-    let response: Response;
     try {
-      response = await fetch("/api/orders", {
+      const response = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-    } catch (e) {
-      console.warn("Order request failed:", e);
-      setFormError(
-        "Could not reach the server. Check your connection and try again.",
-      );
+      const body = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        if (body?.fields) setErrors(body.fields);
+        setFormError(
+          body?.error ?? `Could not place the order (${response.status}).`,
+        );
+        return;
+      }
+      router.replace("/orders");
+    } catch {
+      setFormError("Could not reach the server. Check your connection.");
+    } finally {
       setSubmitting(false);
-      return;
     }
-
-    const body = await response.json().catch(() => null);
-    setSubmitting(false);
-
-    if (!response.ok || !body?.id) {
-      if (body?.fields) setErrors(body.fields);
-      setFormError(
-        body?.error ??
-          `The server returned an error (${response.status}). Try again.`,
-      );
-      return;
-    }
-
-    router.replace({ pathname: "/orders/[id]", params: { id: body.id } });
   };
 
   return (
@@ -103,75 +106,54 @@ export default function NewOrder() {
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.heading}>What needs doing?</Text>
+        <Field
+          label="Task title"
+          value={form.title}
+          onChangeText={(t) => set("title", t)}
+          placeholder="Pay property tax and send receipt"
+          maxLength={120}
+          error={errors.title}
+        />
+        <Field
+          label="Details"
+          value={form.description}
+          onChangeText={(t) => set("description", t)}
+          placeholder="Where to go, who to meet, documents involved, deadlines"
+          maxLength={2000}
+          multiline
+          error={errors.description}
+        />
+        <Field
+          label="City in Pakistan"
+          value={form.city}
+          onChangeText={(t) => set("city", t)}
+          placeholder="Lahore"
+          autoCapitalize="words"
+          maxLength={80}
+          error={errors.city}
+        />
+        <Field
+          label="WhatsApp number"
+          value={form.contactPhone}
+          onChangeText={(t) =>
+            set("contactPhone", t.replace(/[^0-9+\s-]/g, ""))
+          }
+          placeholder="+44 7700 900123"
+          keyboardType="phone-pad"
+          maxLength={20}
+          error={errors.contactPhone}
+        />
 
-        <Field label="Task title" error={errors.title}>
-          <TextInput
-            value={form.title}
-            onChangeText={(text) => setField("title", text)}
-            placeholder="Pay property tax and send receipt"
-            placeholderTextColor={colors.muted}
-            maxLength={120}
-            style={[styles.input, errors.title && styles.inputError]}
-          />
-        </Field>
-
-        <Field label="Details" error={errors.description}>
-          <TextInput
-            value={form.description}
-            onChangeText={(text) => setField("description", text)}
-            placeholder="Where to go, who to meet, documents involved, deadlines"
-            placeholderTextColor={colors.muted}
-            maxLength={2000}
-            multiline
-            style={[
-              styles.input,
-              styles.textarea,
-              errors.description && styles.inputError,
-            ]}
-          />
-        </Field>
-
-        <Field label="City in Pakistan" error={errors.city}>
-          <TextInput
-            value={form.city}
-            onChangeText={(text) => setField("city", text)}
-            placeholder="Lahore"
-            placeholderTextColor={colors.muted}
-            autoCapitalize="words"
-            maxLength={80}
-            style={[styles.input, errors.city && styles.inputError]}
-          />
-        </Field>
-
-        <Field label="Your WhatsApp number" error={errors.contactPhone}>
-          <TextInput
-            value={form.contactPhone}
-            onChangeText={(text) =>
-              setField("contactPhone", text.replace(/[^0-9+\s-]/g, ""))
-            }
-            placeholder="+44 7700 900123"
-            placeholderTextColor={colors.muted}
-            keyboardType="phone-pad"
-            maxLength={20}
-            style={[styles.input, errors.contactPhone && styles.inputError]}
-          />
-        </Field>
-
-        {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+        {formError ? <Text style={styles.error}>{formError}</Text> : null}
 
         <Pressable
           accessibilityRole="button"
           disabled={submitting}
           onPress={submit}
-          style={({ pressed }) => [
-            styles.submit,
-            (pressed || submitting) && styles.submitPressed,
-          ]}
+          style={[styles.primary, submitting && styles.dim]}
         >
-          <Text style={styles.submitText}>
+          <Text style={styles.primaryText}>
             {submitting ? "Placing order…" : "Place order"}
           </Text>
         </Pressable>
@@ -188,42 +170,29 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     padding: 20,
     paddingBottom: 48,
+    gap: 16,
   },
-  heading: {
-    color: colors.ink,
-    fontSize: 26,
-    fontWeight: "800",
-    letterSpacing: -0.6,
-    marginBottom: 20,
-  },
-  field: { marginBottom: 20 },
-  label: {
-    color: colors.ink,
-    fontSize: 15,
-    fontWeight: "700",
-    marginBottom: 8,
-  },
+  field: { gap: 6 },
+  label: { color: colors.ink, fontSize: 15, fontWeight: "700" },
   input: {
     backgroundColor: colors.white,
     borderWidth: 1,
     borderColor: colors.line,
     borderRadius: 12,
-    paddingVertical: 13,
+    paddingVertical: 12,
     paddingHorizontal: 14,
     fontSize: 16,
     color: colors.ink,
   },
+  multiline: { minHeight: 110, textAlignVertical: "top" },
   inputError: { borderColor: colors.error },
-  textarea: { minHeight: 120, textAlignVertical: "top" },
-  error: { color: colors.error, fontSize: 13, marginTop: 6 },
-  formError: { color: colors.error, fontSize: 14, marginBottom: 12 },
-  submit: {
+  error: { color: colors.error, fontSize: 13 },
+  primary: {
     backgroundColor: colors.green,
     borderRadius: 12,
-    paddingVertical: 16,
+    paddingVertical: 15,
     alignItems: "center",
-    marginTop: 4,
   },
-  submitPressed: { opacity: 0.8 },
-  submitText: { color: colors.white, fontSize: 16, fontWeight: "700" },
+  primaryText: { color: colors.white, fontSize: 16, fontWeight: "700" },
+  dim: { opacity: 0.7 },
 });

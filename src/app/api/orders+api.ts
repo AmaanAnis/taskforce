@@ -1,66 +1,66 @@
+import { desc } from "drizzle-orm";
 import { db } from "@/db";
 import { orders } from "@/db/schema";
 
-const PHONE_PATTERN = /^\+?[0-9][0-9\s-]{6,19}$/;
+const PHONE = /^\+?[0-9][0-9\s-]{6,19}$/;
+const text = (value: unknown) =>
+  typeof value === "string" ? value.trim() : "";
 
-function readOrder(input: unknown) {
-  const raw =
-    typeof input === "object" && input !== null
-      ? (input as Record<string, unknown>)
-      : {};
-  const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-
-  const value = {
-    title: text(raw.title),
-    description: text(raw.description),
-    city: text(raw.city),
-    contactPhone: text(raw.contactPhone),
-  };
-
-  const errors: Partial<Record<keyof typeof value, string>> = {};
-
-  if (value.title.length < 3) errors.title = "Give your task a short title";
-  else if (value.title.length > 120)
-    errors.title = "Keep the title under 120 characters";
-
-  if (value.description.length < 10) {
-    errors.description = "Add a few details so we know what to do";
-  } else if (value.description.length > 2000) {
-    errors.description = "Keep the details under 2000 characters";
-  }
-
-  if (value.city.length < 2 || value.city.length > 80) {
-    errors.city = "Enter the city in Pakistan";
-  }
-
-  if (!PHONE_PATTERN.test(value.contactPhone)) {
-    errors.contactPhone =
-      "Enter a number with country code, like +44 7700 900123";
-  }
-
-  return { value, errors };
+export async function GET() {
+  const rows = await db
+    .select({
+      id: orders.id,
+      title: orders.title,
+      city: orders.city,
+      status: orders.status,
+      assignedTo: orders.assignedTo,
+      createdAt: orders.createdAt,
+    })
+    .from(orders)
+    .orderBy(desc(orders.createdAt))
+    .limit(200);
+  return Response.json(rows);
 }
 
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
     return Response.json(
       { error: "Request body must be valid JSON" },
       { status: 400 },
     );
   }
 
-  const { value, errors } = readOrder(body);
-  if (Object.keys(errors).length > 0) {
+  const input = {
+    title: text(body.title),
+    description: text(body.description),
+    city: text(body.city),
+    contactPhone: text(body.contactPhone),
+  };
+
+  const fields: Record<string, string> = {};
+  if (input.title.length < 3 || input.title.length > 120) {
+    fields.title = "Title must be 3 to 120 characters";
+  }
+  if (input.description.length < 10 || input.description.length > 2000) {
+    fields.description = "Details must be 10 to 2000 characters";
+  }
+  if (input.city.length < 2 || input.city.length > 80) {
+    fields.city = "Enter the city";
+  }
+  if (!PHONE.test(input.contactPhone)) {
+    fields.contactPhone =
+      "Enter a number with country code, like +44 7700 900123";
+  }
+  if (Object.keys(fields).length > 0) {
     return Response.json(
-      { error: "Check the highlighted fields", fields: errors },
+      { error: "Check the highlighted fields", fields },
       { status: 400 },
     );
   }
+
   try {
-    const [order] = await db.insert(orders).values(value).returning();
+    const [order] = await db.insert(orders).values(input).returning();
     return Response.json(order, { status: 201 });
   } catch (e) {
     console.error(
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
       (e as { cause?: unknown }).cause ?? e,
     );
     return Response.json(
-      { error: "Could not save your order. Try again." },
+      { error: "Could not save the order. Try again." },
       { status: 500 },
     );
   }
