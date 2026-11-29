@@ -1,6 +1,6 @@
 import { desc } from "drizzle-orm";
-import { db } from "@/db";
-import { orders } from "@/db/schema";
+import { db } from "@/server/db";
+import { orders } from "@/server/db/schema";
 
 const PHONE = /^\+?[0-9][0-9\s-]{6,19}$/;
 const text = (value: unknown) =>

@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import { db } from "@/db";
-import { orders, orderStatuses } from "@/db/schema";
+import { db } from "@/server/db";
+import { orders, orderStatuses } from "@/server/db/schema";
 
 const PHONE = /^\+?[0-9][0-9\s-]{6,19}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
