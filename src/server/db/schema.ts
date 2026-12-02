@@ -1,4 +1,10 @@
-import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  doublePrecision,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const orderStatuses = [
   "pending",
@@ -18,6 +24,9 @@ export const orders = pgTable("orders", {
   status: text("status", { enum: orderStatuses }).notNull().default("pending"),
   statusNote: text("status_note"),
   assignedTo: text("assigned_to"),
+  driverLat: doublePrecision("driver_lat"),
+  driverLng: doublePrecision("driver_lng"),
+  driverLocationAt: timestamp("driver_location_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

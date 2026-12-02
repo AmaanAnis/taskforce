@@ -163,7 +163,7 @@ export default function Home() {
 
   const placeOrder = () => router.navigate("/orders/new");
   const trackOrder = () => {
-    // TODO: router.push('/orders')
+    router.push("/orders/track");
   };
 
   return (
@@ -258,7 +258,7 @@ export default function Home() {
             <Pressable
               key={service.title}
               accessibilityRole="button"
-              onPress={() => openService(service.title)}
+              onPress={placeOrder}
               style={({ pressed }) => [
                 styles.serviceRow,
                 pressed && styles.rowPressed,
