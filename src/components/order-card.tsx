@@ -22,7 +22,7 @@ export function OrderCard({
       </View>
       <Text style={styles.meta}>
         {order.city}
-        {order.assignedTo ? `, with ${order.assignedTo}` : ""}
+        {order.taskforceName ? `, with ${order.taskforceName}` : ""}
       </Text>
       <Text style={styles.small}>{formatWhen(order.createdAt)}</Text>
     </Pressable>

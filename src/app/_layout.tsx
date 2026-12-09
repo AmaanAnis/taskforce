@@ -1,20 +1,15 @@
+import { ClerkProvider } from "@clerk/expo";
+import { tokenCache } from "@clerk/expo/token-cache";
 import { Stack } from "expo-router";
 
+const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
+if (!publishableKey) throw new Error("Add EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY to .env");
+
 export default function RootLayout() {
-  return (
-    <Stack>
-      <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="orders/index" options={{ title: "Orders" }} />
-      <Stack.Screen name="orders/new" options={{ title: "New order" }} />
-      <Stack.Screen name="orders/[id]/index" options={{ title: "Order" }} />
-      <Stack.Screen
-        name="orders/[id]/track"
-        options={{ title: "Live tracking" }}
-      />
-      <Stack.Screen
-        name="orders/[id]/share"
-        options={{ title: "Share location" }}
-      />
-    </Stack>
-  );
+  return <ClerkProvider publishableKey={publishableKey ?? ""} tokenCache={tokenCache}><Stack>
+    <Stack.Screen name="index" options={{ title: "taskforce" }} />
+    <Stack.Screen name="orders/index" options={{ title: "My orders" }} /><Stack.Screen name="orders/new" options={{ title: "New order" }} /><Stack.Screen name="orders/[id]" options={{ title: "Order" }} />
+    <Stack.Screen name="taskforce/queue/index" options={{ title: "Taskforce queue" }} /><Stack.Screen name="taskforce/queue/[id]" options={{ title: "Order" }} />
+    <Stack.Screen name="admin/index" options={{ title: "Admin" }} /><Stack.Screen name="admin/orders/[id]" options={{ title: "Manage order" }} /><Stack.Screen name="admin/users" options={{ title: "Users" }} /><Stack.Screen name="admin/taskforces/index" options={{ title: "Taskforces" }} /><Stack.Screen name="admin/taskforces/[id]" options={{ title: "Taskforce" }} />
+  </Stack></ClerkProvider>;
 }

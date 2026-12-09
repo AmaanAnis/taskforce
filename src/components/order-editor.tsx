@@ -3,6 +3,7 @@ import { Alert } from "react-native";
 import { Button } from "@/components/button";
 import { Chip, ChipRow } from "@/components/chip";
 import { OrderFields } from "@/components/order-fields";
+import { TaskforcePicker } from "@/components/taskforce-picker";
 import { ErrorText, Label, Muted } from "@/components/text";
 import { TextField } from "@/components/text-field";
 import { useAction } from "@/hooks/use-action";
@@ -20,46 +21,37 @@ const toForm = (order: Order) => ({
   description: order.description,
   city: order.city,
   contactPhone: order.contactPhone,
-  assignedTo: order.assignedTo ?? "",
+  taskforceId: order.taskforceId ?? "",
   status: order.status,
   statusNote: order.statusNote ?? "",
 });
 
-type Props = { order: Order; onSaved: (order: Order) => void };
-
-export function OrderEditor({ order, onSaved }: Props) {
+export function OrderEditor({
+  order,
+  onSaved,
+}: {
+  order: Order;
+  onSaved: (order: Order) => void;
+}) {
   const api = useApi();
   const form = useForm(toForm(order));
-
   const save = useAction(async () => {
     form.begin();
     const result = await api(
-      `/api/orders/${order.id}`,
+      `/api/admin/orders/${order.id}`,
       withBody("PATCH", form.values),
     );
-    if (!result.ok) {
-      form.fail(result, "Could not save");
-      return;
-    }
-    onSaved(result.body as Order);
+    if (!result.ok) return form.fail(result, "Could not save");
+    onSaved({ ...order, ...(result.body as Partial<Order>) });
     form.setNotice("Saved.");
   });
-
   const remove = useAction(async () => {
-    const result = await api(`/api/orders/${order.id}`, { method: "DELETE" });
-    if (!result.ok) {
-      form.fail(result, "Could not delete");
-      return;
-    }
-    router.replace("/orders");
+    const result = await api(`/api/admin/orders/${order.id}`, {
+      method: "DELETE",
+    });
+    if (!result.ok) return form.fail(result, "Could not delete");
+    router.replace("/admin");
   });
-
-  const confirmRemove = () =>
-    Alert.alert("Delete this order?", "This cannot be undone.", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: remove.run },
-    ]);
-
   return (
     <>
       <OrderFields
@@ -67,16 +59,11 @@ export function OrderEditor({ order, onSaved }: Props) {
         errors={form.errors}
         onChange={form.set}
       />
-
-      <TextField
-        label="Assigned to"
-        value={form.values.assignedTo}
-        onChangeText={(t) => form.set("assignedTo", t)}
-        placeholder="Team member name"
-        maxLength={80}
-        error={form.errors.assignedTo}
+      <TaskforcePicker
+        value={form.values.taskforceId}
+        onChange={(id) => form.set("taskforceId", id)}
+        error={form.errors.taskforceId}
       />
-
       <Label>Status</Label>
       <ChipRow>
         {statusList.map((value) => (
@@ -89,48 +76,28 @@ export function OrderEditor({ order, onSaved }: Props) {
         ))}
       </ChipRow>
       {form.errors.status ? <ErrorText>{form.errors.status}</ErrorText> : null}
-
       <TextField
         label="Note (required for Declined or Cancelled)"
         value={form.values.statusNote}
         onChangeText={(t) => form.set("statusNote", t)}
-        placeholder="Reason or message about the status"
         maxLength={500}
         multiline
         error={form.errors.statusNote}
       />
-
       {form.formError ? <ErrorText>{form.formError}</ErrorText> : null}
       {form.notice ? <Muted>{form.notice}</Muted> : null}
-
       <Button title="Save changes" loading={save.pending} onPress={save.run} />
       <Button
         title="Delete order"
         variant="danger"
         loading={remove.pending}
-        onPress={confirmRemove}
-      />
-      <Button
-        title="Track on map"
-        variant="secondary"
         onPress={() =>
-          router.navigate({
-            pathname: "/orders/[id]/track",
-            params: { id: order.id },
-          })
+          Alert.alert("Delete this order?", "This cannot be undone.", [
+            { text: "Cancel", style: "cancel" },
+            { text: "Delete", style: "destructive", onPress: remove.run },
+          ])
         }
       />
-      <Button
-        title="Share my location (driver)"
-        variant="secondary"
-        onPress={() =>
-          router.navigate({
-            pathname: "/orders/[id]/share",
-            params: { id: order.id },
-          })
-        }
-      />
-
       <Muted>
         Placed {formatWhen(order.createdAt)}, last changed{" "}
         {formatWhen(order.updatedAt)}
