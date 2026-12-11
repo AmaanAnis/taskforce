@@ -43,6 +43,7 @@ export type UserRow = {
   role: "customer" | "taskforce" | "admin";
   disabled: boolean;
   taskforceName: string | null;
+  taskforceId: string | null;
   lastSeenAt: string | null;
   createdAt: string;
 };
