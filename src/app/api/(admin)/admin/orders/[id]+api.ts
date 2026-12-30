@@ -59,14 +59,17 @@ export async function PATCH(request: Request, { id }: Record<string, string>) {
   if (status === "pending") taskforceId = null;
 
   try {
-    if (reopened)
-      await db.delete(orderDeclines).where(eq(orderDeclines.orderId, id));
+    const order = await db.transaction(async (tx) => {
+      if (reopened)
+        await tx.delete(orderDeclines).where(eq(orderDeclines.orderId, id));
 
-    const [order] = await db
-      .update(orders)
-      .set({ ...value, status, taskforceId, updatedAt: new Date() })
-      .where(eq(orders.id, id))
-      .returning({ id: orders.id });
+      const [updated] = await tx
+        .update(orders)
+        .set({ ...value, status, taskforceId, updatedAt: new Date() })
+        .where(eq(orders.id, id))
+        .returning({ id: orders.id });
+      return updated;
+    });
     return Response.json(order);
   } catch (e) {
     console.error(

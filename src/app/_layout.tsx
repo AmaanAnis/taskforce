@@ -15,9 +15,18 @@ export default function RootLayout() {
       <Stack>
         <Stack.Screen name="index" options={{ title: "taskforce" }} />
         <Stack.Screen name="(auth)/sign-in" options={{ title: "Sign in" }} />
-        <Stack.Screen name="(customer)/orders/index" options={{ title: "My orders" }} />
-        <Stack.Screen name="(customer)/orders/new" options={{ title: "New order" }} />
-        <Stack.Screen name="(customer)/orders/[id]" options={{ title: "Order" }} />
+        <Stack.Screen
+          name="(customer)/orders/index"
+          options={{ title: "My orders" }}
+        />
+        <Stack.Screen
+          name="(customer)/orders/new"
+          options={{ title: "New order" }}
+        />
+        <Stack.Screen
+          name="(customer)/orders/[id]"
+          options={{ title: "Order" }}
+        />
         <Stack.Screen
           name="(taskforce)/queue/index"
           options={{ title: "Taskforce queue" }}

@@ -35,43 +35,49 @@ export async function POST(request: Request, { id }: Record<string, string>) {
       });
     }
 
-    const [order] = await db
-      .select({ status: orders.status })
-      .from(orders)
-      .where(eq(orders.id, id))
-      .limit(1);
-    if (!order) return notFound();
-    if (order.status !== "pending")
+    const result = await db.transaction(async (tx) => {
+      const [order] = await tx
+        .select({ status: orders.status })
+        .from(orders)
+        .where(eq(orders.id, id))
+        .limit(1);
+      if (!order) return "not_found" as const;
+      if (order.status !== "pending") return "not_pending" as const;
+
+      await tx
+        .insert(orderDeclines)
+        .values({ orderId: id, taskforceId: caller.taskforceId, reason })
+        .onConflictDoNothing();
+
+      // If every active taskforce has passed, close the order for the customer.
+      const [left] = await tx
+        .select({ remaining: sql<number>`count(*)::int` })
+        .from(taskforces)
+        .leftJoin(
+          orderDeclines,
+          and(
+            eq(orderDeclines.taskforceId, taskforces.id),
+            eq(orderDeclines.orderId, id),
+          ),
+        )
+        .where(and(eq(taskforces.active, true), isNull(orderDeclines.orderId)));
+
+      if (left?.remaining === 0) {
+        await tx
+          .update(orders)
+          .set({
+            status: "declined",
+            statusNote: "No taskforce was able to take this order.",
+            updatedAt: new Date(),
+          })
+          .where(and(eq(orders.id, id), eq(orders.status, "pending")));
+      }
+      return "ok" as const;
+    });
+
+    if (result === "not_found") return notFound();
+    if (result === "not_pending")
       return fail("This order is no longer pending.", 409);
-
-    await db
-      .insert(orderDeclines)
-      .values({ orderId: id, taskforceId: caller.taskforceId, reason })
-      .onConflictDoNothing();
-
-    // If every active taskforce has passed, close the order for the customer.
-    const [left] = await db
-      .select({ remaining: sql<number>`count(*)::int` })
-      .from(taskforces)
-      .leftJoin(
-        orderDeclines,
-        and(
-          eq(orderDeclines.taskforceId, taskforces.id),
-          eq(orderDeclines.orderId, id),
-        ),
-      )
-      .where(and(eq(taskforces.active, true), isNull(orderDeclines.orderId)));
-
-    if (left?.remaining === 0) {
-      await db
-        .update(orders)
-        .set({
-          status: "declined",
-          statusNote: "No taskforce was able to take this order.",
-          updatedAt: new Date(),
-        })
-        .where(and(eq(orders.id, id), eq(orders.status, "pending")));
-    }
     return Response.json({ ok: true });
   }
 

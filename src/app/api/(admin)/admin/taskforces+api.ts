@@ -64,19 +64,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    const [taskforce] = await db
-      .insert(taskforces)
-      .values({ name, phone, city, leaderId })
-      .returning();
-    try {
-      await db
+    const taskforce = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(taskforces)
+        .values({ name, phone, city, leaderId })
+        .returning();
+      await tx
         .update(users)
         .set({ role: "taskforce" })
         .where(eq(users.id, leaderId));
-    } catch (e) {
-      await db.delete(taskforces).where(eq(taskforces.id, taskforce.id)); // undo
-      throw e;
-    }
+      return created;
+    });
     return Response.json(taskforce, { status: 201 });
   } catch (e) {
     const code = (e as { cause?: { code?: string } }).cause?.code;

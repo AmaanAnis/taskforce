@@ -49,22 +49,25 @@ export async function PATCH(request: Request, { id }: Record<string, string>) {
 
   try {
     const leaderId = newLeaderId || existing.leaderId;
-    const [taskforce] = await db
-      .update(taskforces)
-      .set({ name, phone, city, active, leaderId })
-      .where(eq(taskforces.id, id))
-      .returning();
+    const taskforce = await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(taskforces)
+        .set({ name, phone, city, active, leaderId })
+        .where(eq(taskforces.id, id))
+        .returning();
 
-    if (leaderId !== existing.leaderId) {
-      await db
-        .update(users)
-        .set({ role: "customer" })
-        .where(eq(users.id, existing.leaderId));
-      await db
-        .update(users)
-        .set({ role: "taskforce" })
-        .where(eq(users.id, leaderId));
-    }
+      if (leaderId !== existing.leaderId) {
+        await tx
+          .update(users)
+          .set({ role: "customer" })
+          .where(eq(users.id, existing.leaderId));
+        await tx
+          .update(users)
+          .set({ role: "taskforce" })
+          .where(eq(users.id, leaderId));
+      }
+      return updated;
+    });
     return Response.json(taskforce);
   } catch (e) {
     const code = (e as { cause?: { code?: string } }).cause?.code;
@@ -86,26 +89,32 @@ export async function DELETE(request: Request, { id }: Record<string, string>) {
   if (caller instanceof Response) return caller;
   if (!isUuid(id)) return notFound("Taskforce");
 
-  const [existing] = await db
-    .select()
-    .from(taskforces)
-    .where(eq(taskforces.id, id))
-    .limit(1);
-  if (!existing) return notFound("Taskforce");
+  const result = await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(taskforces)
+      .where(eq(taskforces.id, id))
+      .limit(1);
+    if (!existing) return "not_found" as const;
 
-  const [used] = await db
-    .select({ id: orders.id })
-    .from(orders)
-    .where(eq(orders.taskforceId, id))
-    .limit(1);
-  if (used)
+    const [used] = await tx
+      .select({ id: orders.id })
+      .from(orders)
+      .where(eq(orders.taskforceId, id))
+      .limit(1);
+    if (used) return "in_use" as const;
+
+    await tx.delete(orderDeclines).where(eq(orderDeclines.taskforceId, id));
+    await tx.delete(taskforces).where(eq(taskforces.id, id));
+    await tx
+      .update(users)
+      .set({ role: "customer" })
+      .where(and(eq(users.id, existing.leaderId), eq(users.role, "taskforce")));
+    return "deleted" as const;
+  });
+
+  if (result === "not_found") return notFound("Taskforce");
+  if (result === "in_use")
     return fail("This taskforce has orders. Deactivate it instead.", 409);
-
-  await db.delete(orderDeclines).where(eq(orderDeclines.taskforceId, id));
-  await db.delete(taskforces).where(eq(taskforces.id, id));
-  await db
-    .update(users)
-    .set({ role: "customer" })
-    .where(and(eq(users.id, existing.leaderId), eq(users.role, "taskforce")));
   return Response.json({ ok: true });
 }
